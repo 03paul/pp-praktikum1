@@ -1,0 +1,75 @@
+--- a/src/lib/Network.cpp
++++ b/src/lib/Network.cpp
+@@ -146,22 +146,8 @@
+         throw std::invalid_argument("Ungültige Trainingsdaten");
+     }
+ 
+-    if(batchSize == 0 || epochs == 0) {
+-        throw std::invalid_argument("Ungültige Batchgröße oder Epochenzahl");
+-    }
+-
+-    if(layers.empty() || layers.front()->getWeights().empty()) {
+-        throw std::invalid_argument("Network hat keine initialisierten Schichten");
+-    }
+-
+-    const std::size_t inputSize = layers.front()->getWeights().front().size();
+-
+-    const std::size_t outputSize = layers.back()->getWeights().size();
+-
+-    for(std::size_t i = 0; i < inputs.size(); ++i) {
+-        if(inputs[i].empty() || inputs[i].size() != inputSize || actualOutputs[i].empty() || actualOutputs[i].size() != outputSize) {
+-            throw std::invalid_argument("Inkompatible Sampledimensionen");
+-        }
++    if(batchSize == 0) {
++        throw std::invalid_argument("Ungültige Batchgröße");
+     }
+ 
+     // Cost- und Accuracy History leeren
+@@ -186,22 +172,18 @@
+             // Backward Propagation
+             fullBackwardPropagation(output, actualOutputs[i]);
+ 
+-            // nach jedem Batch aktualisieren
+-            if((i + 1) % batchSize == 0) {
++            // Volle Batches und den letzten, eventuell kleineren Batch anwenden
++            if((i + 1) % batchSize == 0 || i + 1 == inputs.size()) {
+                 for(Layer* layer : layers) {
+                     layer->commitToWeights(learningRate);
+                 }
+             }
+ 
+-            // Durchschnittliche Epochenwerte speichern
+-            costHistory.push_back(epochCost / static_cast<double>(inputs.size()));
+-
+-            accuracyHistory.push_back(epochAccuracy / static_cast<double>(inputs.size()));
+-
+         }
+-    };
+-
+-
++        // Nach allen Samples genau einen Durchschnitt pro Epoche speichern
++        costHistory.push_back(epochCost / static_cast<double>(inputs.size()));
++        accuracyHistory.push_back(epochAccuracy / static_cast<double>(inputs.size()));
++    }
+ }
+ 
+ double Network::computeAccuracy(
+@@ -216,18 +198,9 @@
+         throw std::invalid_argument("Ungültige Evaluationsdaten");
+     }
+ 
+-    if(layers.empty() || layers.front()->getWeights().empty()) throw std::invalid_argument("Keine initialisierten Layer");
+-
+-    const std::size_t inputSize = layers.front()->getWeights().size();
+-    const std::size_t outputSize = layers.back()->getWeights().size();
+-
+     double totalCorrect = 0.0;
+ 
+     for(std::size_t i = 0; i < inputs.size(); ++i) {
+-        if(inputs[i].empty() || inputs[i].size() != inputSize || actualOutputs[i].empty() || actualOutputs[i].size() != outputSize) {
+-            throw std::invalid_argument("Inkompatible Sampledimensionen");
+-        }
+-
+         fullForwardPropagation(inputs[i]);
+ 
+         totalCorrect += ownedLossFunction->getAccuracyValue(output, actualOutputs[i]);

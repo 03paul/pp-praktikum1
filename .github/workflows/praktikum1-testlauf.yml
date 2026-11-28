@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   official-tests:
-    if: ${{ !contains(github.event.head_commit.message, '[speichertest]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[speichertest]') && !contains(github.event.head_commit.message, '[trainingfix]') }}
     name: ${{ matrix.version }} - GCC 13
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -159,3 +159,39 @@ jobs:
             -I include/lib memory_check.cpp build-memory/libDNN.a -o memory_check
           ./memory_check
           echo 'Speicherpruefung: Die 100 getesteten Lebenszyklen liefen ohne ASan/LSan-Meldung.' >> "$GITHUB_STEP_SUMMARY"
+
+  fixed-tests:
+    if: contains(github.event.head_commit.message, '[trainingfix]')
+    name: Trainingskorrektur - alle Tests mit AddressSanitizer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CXX: g++-13
+      CXXFLAGS: -fsanitize=address -fno-omit-frame-pointer -g
+      OMP_NUM_THREADS: 2
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      LSAN_OPTIONS: exitcode=79
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Aktuelle Aufgaben integrieren und korrigierte Network.cpp verwenden
+        run: |
+          git clone --no-tags https://github.com/03paul/pp-praktikum1.git project
+          cd project
+          git checkout --detach fb9337fd4b60321d46fee16b2d06d85b1ae6ae48
+          git -c user.name="Praktikum test runner" -c user.email="noreply@github.com" \
+            merge --no-edit --no-ff 3d73362e1c9993253900f9d3a445727409b7a770
+          git show "$GITHUB_SHA:src/lib/Network.cpp" > src/lib/Network.cpp
+          git diff --stat
+          g++-13 --version
+
+      - name: Kompilierung und Schnittstellen
+        working-directory: project
+        run: bash tests/scripts/test_compilation.sh -j 2
+
+      - name: Alle 14 offiziellen Unit-Tests mit Speicherpruefung
+        working-directory: project
+        run: |
+          bash tests/scripts/run_unit_tests.sh -j 2 -v
+          echo 'Korrigierte Testintegration: Kompilierung und alle 14 Tests mit ASan/LSan bestanden.' >> "$GITHUB_STEP_SUMMARY"
