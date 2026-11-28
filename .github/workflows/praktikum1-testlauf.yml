@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   official-tests:
+    if: ${{ !contains(github.event.head_commit.message, '[speichertest]') }}
     name: ${{ matrix.version }} - GCC 13
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -69,3 +70,92 @@ jobs:
             echo 'Die Testintegration erfolgt nur auf dem temporaeren Runner; main wird nicht geaendert.'
           } >> "$GITHUB_STEP_SUMMARY"
           [[ "$COMPILATION" == success && "$UNIT" == success ]]
+
+  memory-check:
+    if: contains(github.event.head_commit.message, '[speichertest]')
+    name: Speicherpruefung der Testintegration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CXX: g++-13
+      OMP_NUM_THREADS: 2
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      LSAN_OPTIONS: exitcode=79
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Testintegration vorbereiten
+        run: |
+          git clone --no-tags https://github.com/03paul/pp-praktikum1.git project
+          cd project
+          git checkout --detach 3a93568c5308310db1b7cd140563e5d5356e348b
+          git -c user.name="Praktikum test runner" -c user.email="noreply@github.com" \
+            merge --no-edit --no-ff \
+            64520e960bdccff16cccef19c8f6b725e165e37e \
+            3d73362e1c9993253900f9d3a445727409b7a770
+
+      - name: Bibliothek mit AddressSanitizer bauen
+        working-directory: project
+        run: |
+          cmake -S . -B build-memory -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=g++-13 \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address" \
+            -DDNN_BUILD_TESTS=OFF
+          cmake --build build-memory --target DNN_a -j 2
+
+      - name: Lebenszyklen und Besitzerwechsel auf Speicherfehler pruefen
+        working-directory: project
+        run: |
+          cat > memory_check.cpp <<'CPP'
+          #include <Network.h>
+          #include <activation/ReLU.h>
+          #include <activation/LeakyReLU.h>
+          #include <activation/Sigmoid.h>
+          #include <activation/ScaledSigmoid.h>
+          #include <loss/BinaryCrossEntropy.h>
+          #include <iostream>
+          #include <stdexcept>
+          #include <tuple>
+          #include <vector>
+
+          int main() {
+              using namespace dnn;
+              for (int repetition = 0; repetition < 100; ++repetition) {
+                  Network network;
+                  network.addLayer(2, 3, new ReLU()).addLayer(3, 2, new Sigmoid());
+                  network.setLossFunction(new BinaryCrossEntropy());
+                  network.fullForwardPropagation({0.2, 0.8});
+                  network.fullBackwardPropagation(network.getOutput(), {1.0, 0.0});
+                  network.trainBatch({{0.2, 0.8}, {0.8, 0.2}, {0.5, 0.5}},
+                                     {{1.0, 0.0}, {0.0, 1.0}, {1.0, 0.0}}, 2, 2, 0.01);
+                  network.setLossFunction(new BinaryCrossEntropy());
+                  Layer* replacement = new Layer(0, 42, 2, 2, new LeakyReLU());
+                  replacement->init();
+                  network.setLayers({replacement});
+                  network.fullForwardPropagation({0.4, 0.6});
+                  (void)network.computeAccuracy({{0.4, 0.6}}, {{1.0, 0.0}});
+                  network.setLayers({});
+
+                  using Parameters = std::tuple<std::vector<std::vector<double>>,
+                                                std::vector<double>, ActivationFunction*>;
+                  std::vector<Parameters> parameters;
+                  parameters.emplace_back(std::vector<std::vector<double>>{{0.1, 0.2}, {0.3, 0.4}},
+                                          std::vector<double>{0.0, 0.1}, new ScaledSigmoid(0.0, 1.0));
+                  Network pretrained(std::move(parameters), new BinaryCrossEntropy());
+                  pretrained.fullForwardPropagation({0.2, 0.3});
+                  pretrained.fullBackwardPropagation(pretrained.getOutput(), {0.0, 1.0});
+                  try {
+                      pretrained.trainBatch({}, {}, 2, 1, 0.1);
+                  } catch (const std::invalid_argument&) {
+                  }
+              }
+              std::cout << "PASS: 100 lifecycle checks; no sanitizer errors or detected leaks.\n";
+          }
+          CPP
+          g++-13 -std=c++17 -g -fsanitize=address -fno-omit-frame-pointer -fopenmp \
+            -I include/lib memory_check.cpp build-memory/libDNN.a -o memory_check
+          ./memory_check
+          echo 'Speicherpruefung: Die 100 getesteten Lebenszyklen liefen ohne ASan/LSan-Meldung.' >> "$GITHUB_STEP_SUMMARY"
