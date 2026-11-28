@@ -1,0 +1,1 @@
+Wir haben ChatGPT zur Klärung von C++-Syntaxfragen bei den Aufgaben sowie zum Verständnis von Referenzierung und Dereferenzierung verwendet. Außerdem haben wir es für Fragen zur Nutzung von Git, insbesondere zum Pushen von Änderungen, und zur Ausführung der Tests sowie zur Erklärung von Fehlermeldungen genutzt.
