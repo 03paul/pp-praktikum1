@@ -31,8 +31,8 @@
  
 -            // nach jedem Batch aktualisieren
 -            if((i + 1) % batchSize == 0) {
-+            // Volle Batches und den letzten, eventuell kleineren Batch anwenden
-+            if((i + 1) % batchSize == 0 || i + 1 == inputs.size()) {
++            // Batchgrenze wie in der bereitgestellten Referenz: auch Index 0
++            if(i % batchSize == 0 || i + 1 == inputs.size()) {
                  for(Layer* layer : layers) {
                      layer->commitToWeights(learningRate);
                  }

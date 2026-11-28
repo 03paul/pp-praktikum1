@@ -172,8 +172,8 @@ void Network::trainBatch(
             // Backward Propagation
             fullBackwardPropagation(output, actualOutputs[i]);
 
-            // Volle Batches und den letzten, eventuell kleineren Batch anwenden
-            if((i + 1) % batchSize == 0 || i + 1 == inputs.size()) {
+            // Batchgrenze wie in der bereitgestellten Referenz: auch Index 0
+            if(i % batchSize == 0 || i + 1 == inputs.size()) {
                 for(Layer* layer : layers) {
                     layer->commitToWeights(learningRate);
                 }
