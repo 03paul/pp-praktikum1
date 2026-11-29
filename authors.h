@@ -6,21 +6,21 @@ Multiple authors as well as the full group can be named per task.
 Example: #define AUTHORS_3_A "Tim Heldmann, Lukas Rothenberger"
 */
 
-#define AUTHORS_3_A ""
-#define AUTHORS_3_B ""
+#define AUTHORS_3_A "Kian Viet"
+#define AUTHORS_3_B "Kian Viet"
 
-#define AUTHORS_4_A ""
-#define AUTHORS_4_B ""
+#define AUTHORS_4_A "Kian Viet"
+#define AUTHORS_4_B "Kian Viet"
 
-#define AUTHORS_5_A ""
-#define AUTHORS_5_B ""
-#define AUTHORS_5_C ""
-#define AUTHORS_5_D ""
+#define AUTHORS_5_A "Deepa Pandey"
+#define AUTHORS_5_B "Deepa Pandey"
+#define AUTHORS_5_C "Deepa Pandey"
+#define AUTHORS_5_D "Deepa Pandey"
 
-#define AUTHORS_6_A ""
-#define AUTHORS_6_B ""
-#define AUTHORS_6_C ""
-#define AUTHORS_6_D ""
+#define AUTHORS_6_A "Paul Butter"
+#define AUTHORS_6_B "Paul Butter"
+#define AUTHORS_6_C "Paul Butter"
+#define AUTHORS_6_D "Paul Butter"
 
-#define AUTHORS_7_A ""
-#define AUTHORS_7_B ""
+#define AUTHORS_7_A "Paul Butter"
+#define AUTHORS_7_B "Paul Butter"
