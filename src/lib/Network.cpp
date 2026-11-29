@@ -126,8 +126,12 @@ void Network::fullBackwardPropagation(
 }
 
 void Network::setLossFunction(LossFunction* lossFunction) {
-    delete this->ownedLossFunction;
-    this->ownedLossFunction = lossFunction;
+    if(ownedLossFunction == lossFunction) {
+        return;
+    }
+
+    delete ownedLossFunction;
+    ownedLossFunction = lossFunction;
 }
 
 void Network::trainBatch(
@@ -146,7 +150,7 @@ void Network::trainBatch(
         throw std::invalid_argument("Ungültige Trainingsdaten");
     }
 
-    if(batchSize == 0 || epochs == 0) {
+    if(batchSize == 0) {
         throw std::invalid_argument("Ungültige Batchgröße oder Epochenzahl");
     }
 
@@ -159,7 +163,8 @@ void Network::trainBatch(
     const std::size_t outputSize = layers.back()->getWeights().size();
 
     for(std::size_t i = 0; i < inputs.size(); ++i) {
-        if(inputs[i].empty() || inputs[i].size() != inputSize || actualOutputs[i].empty() || actualOutputs[i].size() != outputSize) {
+        if(inputs[i].size() < inputSize ||
+        actualOutputs[i].size() < outputSize) {
             throw std::invalid_argument("Inkompatible Sampledimensionen");
         }
     }
@@ -187,20 +192,19 @@ void Network::trainBatch(
             fullBackwardPropagation(output, actualOutputs[i]);
 
             // nach jedem Batch aktualisieren
-            if((i + 1) % batchSize == 0) {
+            if(i % batchSize == 0 || i == inputs.size() - 1) {
                 for(Layer* layer : layers) {
                     layer->commitToWeights(learningRate);
                 }
             }
 
-            // Durchschnittliche Epochenwerte speichern
-            costHistory.push_back(epochCost / static_cast<double>(inputs.size()));
-
-            accuracyHistory.push_back(epochAccuracy / static_cast<double>(inputs.size()));
-
         }
-    };
 
+        // Durchschnittliche Epochenwerte speichern
+        costHistory.push_back(epochCost / static_cast<double>(inputs.size()));
+
+        accuracyHistory.push_back(epochAccuracy / static_cast<double>(inputs.size()));
+    }
 
 }
 
@@ -218,13 +222,14 @@ double Network::computeAccuracy(
 
     if(layers.empty() || layers.front()->getWeights().empty()) throw std::invalid_argument("Keine initialisierten Layer");
 
-    const std::size_t inputSize = layers.front()->getWeights().size();
+    const std::size_t inputSize = layers.front()->getWeights().front().size();
     const std::size_t outputSize = layers.back()->getWeights().size();
 
     double totalCorrect = 0.0;
 
     for(std::size_t i = 0; i < inputs.size(); ++i) {
-        if(inputs[i].empty() || inputs[i].size() != inputSize || actualOutputs[i].empty() || actualOutputs[i].size() != outputSize) {
+        if(inputs[i].size() < inputSize ||
+        actualOutputs[i].size() < outputSize) {
             throw std::invalid_argument("Inkompatible Sampledimensionen");
         }
 
